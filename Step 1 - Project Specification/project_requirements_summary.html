@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דרישות הפרויקט – סיכום הסרטון</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #202936;
+    --muted: #647184;
+    --line: #e4e9ef;
+    --paper: #ffffff;
+    --canvas: #f4f6f9;
+    --accent: #526d8b;
+    --accent-soft: #edf2f7;
+    --green: #287b5a;
+    --green-soft: #eaf5ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--canvas); color: var(--ink);
+    font-family: Arial, "Noto Sans Hebrew", sans-serif; line-height: 1.75;
+  }
+  .page { max-width: 900px; margin: 36px auto; padding: 0 20px 48px; }
+  .hero {
+    background: linear-gradient(135deg, #eaf0f6, #f8fafc);
+    border: 1px solid #dfe7ef; border-radius: 22px;
+    padding: 34px 36px; margin-bottom: 22px;
+  }
+  .eyebrow { color: var(--accent); font-size: .88rem; font-weight: 700; letter-spacing: .02em; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.35rem); line-height: 1.25; margin: 8px 0 10px; }
+  .hero p { color: #4e5c6d; margin: 0; max-width: 700px; }
+  .section {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
+    padding: 25px 28px; margin: 18px 0; box-shadow: 0 5px 18px rgba(31,45,61,.035);
+  }
+  h2 { font-size: 1.32rem; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+  h3 { font-size: 1.04rem; margin: 20px 0 8px; }
+  p { margin: 8px 0 12px; }
+  ul, ol { padding-right: 23px; margin: 8px 0 12px; }
+  li { padding-right: 3px; margin: 4px 0; }
+  .number {
+    display: inline-grid; place-items: center; flex: 0 0 30px; height: 30px;
+    border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+    font-size: .92rem; font-weight: 700;
+  }
+  .callout {
+    border-right: 4px solid var(--green); background: var(--green-soft);
+    padding: 12px 16px; border-radius: 10px; margin: 16px 0 4px;
+  }
+  .subtle { color: var(--muted); }
+  .step {
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 17px;
+    margin: 12px 0; background: #fcfdfe;
+  }
+  .step h3 { margin: 0 0 7px; }
+  .checklist { background: #fbfcfd; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .progress-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-weight: 700; }
+  .count { color: var(--green); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .track { height: 8px; background: #e9edf1; border-radius: 20px; overflow: hidden; margin-bottom: 14px; }
+  .bar { height: 100%; width: 0%; background: var(--green); border-radius: inherit; transition: width .2s ease; }
+  label.task { display: flex; align-items: flex-start; gap: 11px; padding: 9px 3px; cursor: pointer; }
+  label.task + label.task { border-top: 1px solid #edf0f3; }
+  input[type=checkbox] { width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--green); flex: 0 0 auto; }
+  label.task:has(input:checked) span { color: #758276; text-decoration: line-through; }
+  .flow { display: grid; gap: 9px; counter-reset: item; }
+  .flow-item {
+    position: relative; padding: 13px 48px 13px 16px; border: 1px solid var(--line);
+    border-radius: 12px; background: #fff;
+  }
+  .flow-item::before {
+    counter-increment: item; content: counter(item);
+    position: absolute; right: 13px; top: 12px; width: 25px; height: 25px;
+    display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft);
+    color: var(--accent); font-weight: 700; font-size: .85rem;
+  }
+  strong { color: #26384b; }
+  footer { text-align: center; color: var(--muted); font-size: .88rem; padding: 18px 0 0; }
+  @media (max-width: 600px) {
+    .page { margin: 16px auto; padding: 0 12px 30px; }
+    .hero, .section { padding: 21px 18px; border-radius: 15px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; margin: 0; padding: 0; }
+    .hero, .section { box-shadow: none; break-inside: avoid; }
+    input[type=checkbox] { print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <div class="eyebrow">סיכום דרישות והנחיות</div>
+    <h1>דרישות הפרויקט – סיכום הסרטון</h1>
+    <p>ריכוז הדרישות שהמרצה הציג: מתכנון המוצר וסיפורי המשתמש, דרך עיצוב המסכים ותכנון ה־API, ועד ארכיטקטורת המערכת והמצגת.</p>
+  </header>
+
+  <section class="section">
+    <h2><span class="number">1</span> הבנת המוצר וסקר שוק</h2>
+    <p>לפני שמתחילים לתכנן את המערכת, צריך לחשוב כמו אנשי Product ולא רק כמו מפתחים.</p>
+    <ul>
+      <li>להגדיר איזה צורך המערכת פותרת.</li>
+      <li>להבין מי המשתמשים ומה הצרכים שלהם.</li>
+      <li>להגדיר את הפיצ'רים המרכזיים של האפליקציה.</li>
+      <li>לבצע סקר שוק ולבדוק אפליקציות ומערכות מתחרות.</li>
+      <li>להבין מה המתחרים עושים טוב, מה פחות טוב ומה חסר אצלם.</li>
+      <li>להגדיר במה המערכת שלכם שונה וטובה יותר.</li>
+    </ul>
+    <div class="callout"><strong>עיקרון מרכזי:</strong> להתמקד במספר קטן של יכולות מרכזיות ולבצע אותן היטב, במקום לנסות לבנות מערכת שעושה הכול.</div>
+  </section>
+
+  <section class="section">
+    <h2><span class="number">2</span> User Stories – סיפורי משתמש</h2>
+    <p>יש להגדיר 2–4 תרחישים מרכזיים שמייצגים את השימושים החשובים ביותר במערכת.</p>
+    <p><strong>לכל תרחיש:</strong></p>
+    <ul>
+      <li>לזהות מי המשתמש.</li>
+      <li>להבין מה הוא רוצה לבצע.</li>
+      <li>לתאר את הפעולות שהוא עושה במערכת.</li>
+      <li>לתאר מה הוא מצפה לקבל כתוצאה מכך.</li>
+    </ul>
+    <p><strong>חשוב:</strong></p>
+    <ul>
+      <li>להתייחס לסוגי משתמשים שונים, אם קיימים.</li>
+      <li>להתמקד בתרחישים המרכזיים ולא בכל מקרי הקצה.</li>
+      <li>סיפורי משתמש נכתבים במילים ולא באמצעות תרשימים.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2><span class="number">3</span> Mockups – תכנון מסכי האפליקציה</h2>
+    <p>זה אחד החלקים שהמרצה מדגיש במיוחד.</p>
+    <div class="step">
+      <h3>שלב א' – תכנון ראשוני על נייר</h3>
+      <p>לפני שניגשים ל־Figma או לכלי עיצוב אחר:</p>
+      <ul>
+        <li>לרשום ולשרטט את המסכים המרכזיים.</li>
+        <li>להבין אילו רכיבים מופיעים בכל מסך.</li>
+        <li>להגדיר אילו כפתורים ופעולות קיימים.</li>
+        <li>להגדיר לאיזה מסך מגיעים מכל פעולה.</li>
+        <li>להגדיר כיצד חוזרים למסכים קודמים.</li>
+      </ul>
+    </div>
+    <div class="step">
+      <h3>שלב ב' – חיבור המסכים ל־User Stories</h3>
+      <p>צריך להריץ כל אחד מסיפורי המשתמש על גבי המסכים ולבדוק:</p>
+      <ul>
+        <li>האם המשתמש מסוגל להשלים את התהליך?</li>
+        <li>האם כל הפעולות הנדרשות קיימות?</li>
+        <li>האם המעבר בין המסכים הגיוני?</li>
+        <li>האם הפעולות המרכזיות נגישות וברורות?</li>
+      </ul>
+      <p>יש לחזור ולשפר את סיפורי המשתמש ואת המסכים עד שהם מתאימים זה לזה.</p>
+    </div>
+    <div class="step">
+      <h3>שלב ג' – Mockups מלאים בכלי עיצוב</h3>
+      <p>לאחר שהתכנון הראשוני יציב, עוברים לכלי כמו Figma.</p>
+      <p>הדרישה היא להציג מסכים מלאים (High Fidelity Mockups):</p>
+      <ul>
+        <li>עם תוכן אמיתי לדוגמה.</li>
+        <li>עם תמונות, טקסטים ונתונים.</li>
+        <li>עם כפתורים ורכיבי ממשק.</li>
+        <li>לא להסתפק בעיגולים ומלבנים שמייצגים רכיבים עתידיים.</li>
+      </ul>
+      <p>המרצה מדגיש שהמסכים עשויים להשתנות גם בהמשך, ולכן צריך להשקיע בתכנון ובשיפור שלהם.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="number">4</span> API Design – תכנון ה־API</h2>
+    <p>אחרי שיש Mockups ברורים, עוברים לתכנון צד השרת.</p>
+    <p><strong>השיטה שהמרצה מציע:</strong></p>
+    <ol>
+      <li>עוברים מסך-מסך.</li>
+      <li>בודקים איזה מידע כל מסך צריך לקבל מהשרת.</li>
+      <li>מגדירים אילו פעולות המסך צריך לבצע מול השרת.</li>
+      <li>גוזרים מכך את ה־API הנדרש.</li>
+    </ol>
+    <p>כלומר, ה־API צריך להיגזר מהצרכים האמיתיים של האפליקציה ולא להיות מתוכנן בנפרד מהמסכים.</p>
+  </section>
+
+  <section class="section">
+    <h2><span class="number">5</span> ארכיטקטורת המערכת</h2>
+    <p>לאחר הגדרת ה־API, צריך להציג את המבנה הכללי של המערכת.</p>
+    <ul>
+      <li><strong>Frontend</strong> – האפליקציה והממשק.</li>
+      <li><strong>Backend</strong> – השרת והלוגיקה העסקית.</li>
+      <li><strong>Database</strong> – בסיס הנתונים.</li>
+      <li>שירותים ומערכות חיצוניות שהמערכת מתחברת אליהם.</li>
+      <li>מודולים מרכזיים במערכת, למשל Authentication.</li>
+    </ul>
+    <p>צריך להציג תרשים ארכיטקטורה פשוט שמראה כיצד הרכיבים מתחברים זה לזה.</p>
+  </section>
+
+  <section class="section">
+    <h2><span class="number">6</span> חלוקת עבודה וזיהוי סיכונים</h2>
+    <p>המרצה מציין שזה כבר חלק מהשלב הבא ולא מרכז האפיון הנוכחי, אבל חשוב להכיר:</p>
+    <ul>
+      <li>חלוקת המערכת למשימות.</li>
+      <li>חלוקה ליחידות פיתוח (Features).</li>
+      <li>תכנון מחזורי פיתוח (Cycles).</li>
+      <li>זיהוי סיכונים ואתגרים טכנולוגיים.</li>
+      <li>תכנון עבודה הדרגתי שבו בכל שלב מתקבל פיצ'ר עובד.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>מבנה המצגת שצריך להציג בפגישה</h2>
+    <div class="checklist">
+      <div class="progress-head"><span>התקדמות בהכנת המצגת</span><span class="count" id="count">0/7</span></div>
+      <div class="track"><div class="bar" id="bar"></div></div>
+      <label class="task"><input type="checkbox"><span>הצגה קצרה של הפרויקט – מה המערכת עושה ואיזה צורך היא פותרת.</span></label>
+      <label class="task"><input type="checkbox"><span>סקר שוק – אילו פתרונות קיימים ומה הם מציעים.</span></label>
+      <label class="task"><input type="checkbox"><span>בידול – במה המערכת שלנו שונה מהמתחרים.</span></label>
+      <label class="task"><input type="checkbox"><span>הצגת ה־Mockups – המסכים המלאים של האפליקציה.</span></label>
+      <label class="task"><input type="checkbox"><span>הדגמת User Stories – להריץ את התרחישים המרכזיים על גבי המסכים.</span></label>
+      <label class="task"><input type="checkbox"><span>ריכוז ה־API – הצגת ה־API שגזרנו מהמסכים.</span></label>
+      <label class="task"><input type="checkbox"><span>תרשים ארכיטקטורה – Frontend, Backend, Database ושירותים חיצוניים.</span></label>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>דגשים שהמרצה הדגיש במיוחד</h2>
+    <ol>
+      <li><strong>לא להעמיס פיצ'רים:</strong> עדיף מוצר ממוקד עם כמה יכולות טובות.</li>
+      <li><strong>לא להתחיל מקוד:</strong> קודם מבינים את המשתמש, התרחישים והמסכים.</li>
+      <li><strong>לא להתחיל מ־Figma:</strong> קודם משרטטים על נייר כדי לא לבזבז זמן על שינויים.</li>
+      <li><strong>המסכים צריכים להיות מלאים:</strong> לא להציג Wireframes בלבד כתוצר הסופי.</li>
+      <li><strong>הדגמת תהליכים ולא סיור במסכים:</strong> לא מספיק להראות מסך התחברות, מסך ראשי ומסך פרופיל. צריך להראות איך משתמש מבצע פעולה מתחילתה ועד סופה.</li>
+      <li><strong>הפעולות המרכזיות צריכות להיות בולטות:</strong> אם פעולה מסוימת היא מהות האפליקציה, הגישה אליה צריכה להיות פשוטה ולא מוסתרת בתפריטים.</li>
+      <li><strong>האפיון הוא תהליך איטרטיבי:</strong> משפרים את המסכים ואת סיפורי המשתמש עד שהתהליך עובד בצורה הגיונית.</li>
+    </ol>
+  </section>
+
+  <section class="section">
+    <h2>סדר העבודה המומלץ לפי המרצה</h2>
+    <div class="flow">
+      <div class="flow-item"><strong>הגדרת המוצר:</strong> צורך, קהל יעד, פיצ'רים מרכזיים וסקר שוק.</div>
+      <div class="flow-item"><strong>User Stories:</strong> בחירת 2–4 תרחישים מרכזיים.</div>
+      <div class="flow-item"><strong>Mockups ראשוניים:</strong> שרטוט מסכים ומעברים על נייר.</div>
+      <div class="flow-item"><strong>בדיקת התרחישים:</strong> הרצת ה־User Stories על המסכים ושיפורם.</div>
+      <div class="flow-item"><strong>Mockups מלאים:</strong> יצירת מסכים מפורטים בכלי עיצוב.</div>
+      <div class="flow-item"><strong>API Design:</strong> גזירת ה־API מהמידע והפעולות הנדרשים במסכים.</div>
+      <div class="flow-item"><strong>System Architecture:</strong> הצגת מבנה המערכת, המודולים והתלויות החיצוניות.</div>
+      <div class="flow-item"><strong>הכנת המצגת:</strong> הצגת התוצר, התהליכים המרכזיים והארכיטקטורה.</div>
+    </div>
+  </section>
+
+  <div class="callout">
+    <strong>הנקודה המרכזית:</strong> המרצה לא רוצה לראות רק רעיון לאפליקציה או אוסף מסכים. הוא רוצה לראות מוצר מתוכנן: צורך אמיתי, משתמשים, תהליכים שלמים שעובדים מבחינה רעיונית, מסכים שתומכים בתהליכים האלה, API וארכיטקטורה שנגזרים מהם.
+  </div>
+  <footer>המסמך מבוסס על התמליל שסופק מהסרטון.</footer>
+</main>
+<script>
+  const checks = [...document.querySelectorAll('.checklist input[type="checkbox"]')];
+  const count = document.getElementById('count');
+  const bar = document.getElementById('bar');
+  function updateProgress() {
+    const done = checks.filter(c => c.checked).length;
+    count.textContent = `${done}/${checks.length}`;
+    bar.style.width = `${done / checks.length * 100}%`;
+  }
+  checks.forEach(c => c.addEventListener('change', updateProgress));
+</script>
+</body>
+</html>
