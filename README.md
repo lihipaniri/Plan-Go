@@ -1,1 +1,1 @@
-# Plan-Go
+# Plan & Go
