@@ -37,7 +37,8 @@ export const groupTrip: TripRequest = {
     }),
   ],
   destination: { mode: 'open' },
-  nights: 3,
+  minNights: 3,
+  maxNights: 4,
 };
 
 /** The same friends, comparing only a list the organizer entered. */
@@ -52,5 +53,6 @@ export const soloTrip: TripRequest = {
     }),
   ],
   destination: { mode: 'open' },
-  nights: 3,
+  minNights: 3,
+  maxNights: 4,
 };

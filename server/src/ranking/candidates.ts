@@ -36,10 +36,37 @@ export function commonStays(members: Member[], nights: number): DateRange[] {
     .filter((stay) => daysOf(stay).every(isShared));
 }
 
-/** Up to `count` items spread evenly from first to last. */
+function itemAt<T>(items: T[], position: number): T {
+  return items[Math.round(position * (items.length - 1))]!;
+}
+
+/** Up to `count` items spread evenly from first to last. A single one is the middle item. */
 export function pickSpread<T>(items: T[], count: number): T[] {
   if (items.length <= count) return items;
-  return Array.from({ length: count }, (_, i) => items[Math.round((i * (items.length - 1)) / (count - 1))]!);
+  if (count === 1) return [itemAt(items, 0.5)];
+  return Array.from({ length: count }, (_, i) => itemAt(items, i / (count - 1)));
+}
+
+/** Picks up to `quota` stays, shared between trip lengths. Groups go from the shortest length to the longest. */
+export function pickStays(staysByLength: DateRange[][], quota: number): DateRange[] {
+  const lengths = pickSpread(staysByLength.filter((stays) => stays.length > 0), quota);
+  const slots = lengths.map(() => 0);
+
+  // Deal one slot at a time, shortest first. A length with no stays left passes its turn on.
+  let left = Math.min(quota, lengths.flat().length);
+  while (left > 0) {
+    for (const [i, stays] of lengths.entries()) {
+      if (left === 0 || slots[i]! >= stays.length) continue;
+      slots[i]!++;
+      left--;
+    }
+  }
+
+  // One slot each: move from the earliest short stay to the latest long one, to cover the whole period.
+  if (lengths.length > 1 && slots.every((count) => count === 1)) {
+    return lengths.map((stays, i) => itemAt(stays, i / (lengths.length - 1)));
+  }
+  return lengths.flatMap((stays, i) => pickSpread(stays, slots[i]!));
 }
 
 /** The one city where all must-attend events take place, or undefined when there are none. */
@@ -70,19 +97,31 @@ async function destinationsFor(trip: TripRequest, eventCity: string | undefined,
   return [eventCity];
 }
 
-/** Stays that include every event. Stays that start on an event's day are used only if there is nothing earlier. */
-function staysForEvents(stays: DateRange[], events: MustAttendEvent[]): DateRange[] {
-  const matching = stays.filter((stay) => events.every((event) => includesEvent(stay, event)));
-  const early = matching.filter((stay) => events.every((event) => stay.from < event.startsAt.slice(0, 10)));
-  return early.length > 0 ? early : matching;
+/**
+ * Stays that include every event. If any stay of any length starts before the event day,
+ * stays that start on that day are dropped.
+ */
+function staysForEvents(staysByLength: DateRange[][], events: MustAttendEvent[]): DateRange[][] {
+  const matching = staysByLength.map((stays) =>
+    stays.filter((stay) => events.every((event) => includesEvent(stay, event))),
+  );
+  const early = matching.map((stays) =>
+    stays.filter((stay) => events.every((event) => stay.from < event.startsAt.slice(0, 10))),
+  );
+  return early.some((stays) => stays.length > 0) ? early : matching;
 }
 
 /** Step 1: destinations paired with date ranges that suit all members. */
 export async function generateCandidates(trip: TripRequest, advisor: DestinationAdvisor): Promise<Candidate[]> {
+  if (trip.minNights < 1 || trip.maxNights < trip.minNights) {
+    throw new Error('The trip length must be at least one night, and the longest length at least the shortest.');
+  }
   const events = trip.members.flatMap((member) => member.events);
   const destinations = await destinationsFor(trip, eventCityOf(events), advisor);
   // Events narrow the stays before picking, so unusable stays do not use up the limit.
   const perDestination = Math.floor(LIMITS.candidates / destinations.length);
-  const stays = pickSpread(staysForEvents(commonStays(trip.members, trip.nights), events), perDestination);
+  const lengths = Array.from({ length: trip.maxNights - trip.minNights + 1 }, (_, i) => trip.minNights + i);
+  const staysByLength = lengths.map((nights) => commonStays(trip.members, nights));
+  const stays = pickStays(staysForEvents(staysByLength, events), perDestination);
   return destinations.flatMap((destination) => stays.map((dates) => ({ destination, dates })));
 }

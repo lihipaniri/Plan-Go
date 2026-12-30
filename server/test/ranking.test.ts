@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commonStays, generateCandidates, pickSpread } from '../src/ranking/candidates';
+import { commonStays, generateCandidates, pickSpread, pickStays } from '../src/ranking/candidates';
 import { chooseFlight } from '../src/ranking/filter';
 import { memberFit } from '../src/ranking/fit';
 import { InMemoryTagStore, MockDestinationAdvisor, MockFlightProvider } from '../src/ranking/mock/mock-providers';
@@ -103,6 +103,30 @@ test('dates: stays of the requested length on which everyone is free, spread out
   ]);
   assert.deepEqual(commonStays(members, 5), []);
   assert.deepEqual(pickSpread([1, 2, 3, 4, 5], 3), [1, 3, 5]);
+  assert.deepEqual(pickSpread([1, 2, 3, 4, 5], 1), [3]);
+});
+
+test('dates: a range of trip lengths shares the quota, shortest first', () => {
+  const free = [member('A', 'X', { availability: [{ from: '2027-09-01', to: '2027-09-10' }] })];
+  const byLength = (lengths: number[]) => lengths.map((nights) => commonStays(free, nights));
+  const nightsOf = (stay: { from: string; to: string }) => (Date.parse(stay.to) - Date.parse(stay.from)) / 86_400_000;
+  const lengthsPicked = (quota: number) => pickStays(byLength([3, 4, 5]), quota).map(nightsOf);
+
+  assert.deepEqual(pickStays(byLength([3, 4, 5]), 3), [
+    { from: '2027-09-01', to: '2027-09-04' },
+    { from: '2027-09-04', to: '2027-09-08' },
+    { from: '2027-09-05', to: '2027-09-10' },
+  ]);
+  assert.deepEqual(lengthsPicked(10), [3, 3, 3, 3, 4, 4, 4, 5, 5, 5]);
+  assert.equal(lengthsPicked(30).length, 18);
+  // More lengths than slots: the shortest and the longest are always included.
+  assert.deepEqual(pickStays(byLength([2, 3, 4, 5, 6]), 3).map(nightsOf), [2, 4, 6]);
+  // A length that does not fit the free period passes its turn on.
+  assert.deepEqual(pickStays(byLength([8, 9, 10]), 3).map(nightsOf), [8, 8, 9]);
+});
+
+test('dates: an invalid range of trip lengths is refused', async () => {
+  await assert.rejects(engine().rank({ ...soloTrip, minNights: 4, maxNights: 3 }), /longest length/);
 });
 
 test('dates: 30 candidates are shared between the destinations', async () => {
@@ -110,7 +134,7 @@ test('dates: 30 candidates are shared between the destinations', async () => {
   const count = async (cities: string[]) => {
     const destination: TripRequest['destination'] =
       cities.length === 1 ? { mode: 'fixed', city: cities[0]! } : { mode: 'list', cities };
-    const trip: TripRequest = { members: [free], destination, nights: 3 };
+    const trip: TripRequest = { members: [free], destination, minNights: 3, maxNights: 3 };
     return (await generateCandidates(trip, new MockDestinationAdvisor())).length / cities.length;
   };
   const cities = Array.from({ length: 10 }, (_, i) => `City ${i}`);
@@ -174,14 +198,16 @@ test('engine: an event outside the list or the fixed city stops the search', asy
 });
 
 test('dates: a stay that starts on the event day is used only when nothing starts earlier', async () => {
-  const starts = async (from: string) => {
+  const starts = async (from: string, maxNights = 3) => {
     const events = [{ name: 'Match', city: 'Lisbon', startsAt: '2027-09-18T20:00' }];
     const dan = member('Dan', 'London', { availability: [{ from, to: '2027-09-21' }], events });
-    const candidates = await generateCandidates({ ...soloTrip, members: [dan] }, new MockDestinationAdvisor());
+    const candidates = await generateCandidates({ ...soloTrip, members: [dan], minNights: 3, maxNights }, new MockDestinationAdvisor());
     return candidates.map((candidate) => candidate.dates.from);
   };
   assert.deepEqual(await starts('2027-09-15'), ['2027-09-15', '2027-09-16', '2027-09-17']);
   assert.deepEqual(await starts('2027-09-18'), ['2027-09-18']);
+  // With 3 or 4 nights, the 3-night stay that starts on the event day is dropped.
+  assert.deepEqual(await starts('2027-09-17', 4), ['2027-09-17', '2027-09-17']);
 });
 
 test('engine: a member who lives at the destination needs no flight and loses no points', async () => {
@@ -209,7 +235,7 @@ test('engine: a fixed destination compares dates only', async () => {
     ...soloTrip,
     destination: { mode: 'fixed', city: 'Lisbon' },
   });
-  assert.deepEqual(ranked.map((a) => a.candidate.destination), ['Lisbon', 'Lisbon']);
+  assert.deepEqual(ranked.map((a) => a.candidate.destination), ['Lisbon', 'Lisbon', 'Lisbon']);
 });
 
 test('invalid LLM tags are rejected, and a tagged destination is not sent to the LLM again', async () => {

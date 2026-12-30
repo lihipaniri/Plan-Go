@@ -48,8 +48,9 @@ export type DestinationChoice =
 export interface TripRequest {
   members: Member[];
   destination: DestinationChoice;
-  /** Trip length, set by the organizer when the search starts. */
-  nights: number;
+  /** The range of trip lengths the organizer accepts. Length does not affect the score. */
+  minNights: number;
+  maxNights: number;
 }
 
 /** Yes/no tags the LLM gives a destination. */

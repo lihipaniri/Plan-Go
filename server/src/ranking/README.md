@@ -54,7 +54,8 @@ Not built yet: NestJS module and API, background jobs, database, trade-off expla
 ## Assumptions where the document does not decide
 
 - "Prefers direct" costs points and does not disqualify.
-- The organizer sets the trip length in nights. At most 10 destinations and 30 candidates are checked, so fewer destinations get more date ranges each: 3 for 10 destinations, 10 for 3, up to 30 for a fixed one. The ranges are spread from the earliest to the latest possible stay.
+- The organizer sets a range of trip lengths in nights. Length does not affect the score.
+- At most 10 destinations and 30 candidates are checked, so fewer destinations get more date ranges each: 3 for 10 destinations, 10 for 3, up to 30 for a fixed one. They are shared between the lengths, shortest first, and spread from the earliest to the latest possible stay.
 - A must-attend event's city is the only destination. The search stops if events are in two cities, or if the city is not in the list or not the fixed one.
 - Stays that start before the event's day are preferred; same-day arrival is used only when there is nothing earlier.
 - A member whose own city is the destination needs no flight: ratio 1, no connection penalty.
