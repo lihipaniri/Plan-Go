@@ -4,11 +4,11 @@ import { WEIGHTS, mean, weightedAverage } from './weights';
 
 export interface ScoringInput {
   candidate: Candidate;
-  members: { member: Member; flight: FlightOption; fit: number | null }[];
+  members: { member: Member; flight: FlightOption | null; fit: number | null }[];
 }
 
-function connectionPoints(member: Member, flight: FlightOption): number {
-  if (!hasConnection(flight)) return 0;
+function connectionPoints(member: Member, flight: FlightOption | null): number {
+  if (!flight || !hasConnection(flight)) return 0;
   return member.prefersDirect ? WEIGHTS.connection.prefersDirect : WEIGHTS.connection.acceptsStops;
 }
 
@@ -18,7 +18,7 @@ function scoreOne(input: ScoringInput, shortest: Map<string, number>): RankedAlt
     name: member.name,
     fit,
     flight,
-    flightRatio: shortest.get(member.id)! / totalHours(flight),
+    flightRatio: flight ? shortest.get(member.id)! / totalHours(flight) : 1,
   }));
 
   const fits = members.map((member) => member.fit).filter((fit) => fit !== null);
@@ -47,7 +47,7 @@ function scoreOne(input: ScoringInput, shortest: Map<string, number>): RankedAlt
 
 const lowestFit = (alternative: RankedAlternative) => Math.min(...alternative.members.map((member) => member.fit ?? 1));
 const meanFlight = (alternative: RankedAlternative) =>
-  mean(alternative.members.map((member) => totalHours(member.flight)));
+  mean(alternative.members.map((member) => (member.flight ? totalHours(member.flight) : 0)));
 /** Scores that look the same to the user, in whole percents, count as a tie. */
 const percent = (value: number) => Math.round(value * 100);
 
@@ -64,6 +64,7 @@ export function rankCandidates(inputs: ScoringInput[]): RankedAlternative[] {
   const shortest = new Map<string, number>();
   for (const { members } of inputs) {
     for (const { member, flight } of members) {
+      if (!flight) continue;
       shortest.set(member.id, Math.min(shortest.get(member.id) ?? Infinity, totalHours(flight)));
     }
   }

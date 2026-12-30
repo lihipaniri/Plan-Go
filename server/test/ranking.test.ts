@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commonStays, pickSpread } from '../src/ranking/candidates';
+import { commonStays, generateCandidates, pickSpread } from '../src/ranking/candidates';
 import { chooseFlight } from '../src/ranking/filter';
 import { memberFit } from '../src/ranking/fit';
 import { InMemoryTagStore, MockDestinationAdvisor, MockFlightProvider } from '../src/ranking/mock/mock-providers';
-import { groupTrip, member, soloTrip } from '../src/ranking/mock/scenarios';
+import { groupTrip, listTrip, member, soloTrip } from '../src/ranking/mock/scenarios';
 import { RankingEngine } from '../src/ranking/ranking-engine';
 import { ScoringInput, rankCandidates } from '../src/ranking/score';
 import { parseTags } from '../src/ranking/tags';
@@ -21,7 +21,7 @@ const flight = (durationHours: number, stops = 0): FlightOption => ({
 const lisbonTags = async () => parseTags(await new MockDestinationAdvisor().tag('Lisbon'));
 const dates = { from: '2027-09-09', to: '2027-09-12' };
 
-function input(destination: string, rows: [Member, FlightOption, number | null][]): ScoringInput {
+function input(destination: string, rows: [Member, FlightOption | null, number | null][]): ScoringInput {
   return { candidate: { destination, dates }, members: rows.map(([m, f, fit]) => ({ member: m, flight: f, fit })) };
 }
 
@@ -121,7 +121,6 @@ test('engine: a destination is rejected when one member has no flight, not becau
 test('engine: a must-attend event keeps only its city, and only flights that land before it', async () => {
   const withEvent = (startsAt: string): TripRequest => ({
     ...soloTrip,
-    wantsMoreIdeas: true,
     members: [{ ...soloTrip.members[0]!, events: [{ name: 'Concert', city: 'Rome', startsAt }] }],
   });
   const inTime = await engine().rank(withEvent('2027-10-14T20:00'));
@@ -137,6 +136,54 @@ test('engine: must-attend events in two cities stop the search', async () => {
   await assert.rejects(engine().rank(trip), /different cities/);
 });
 
+test('engine: a list is compared as entered, without LLM suggestions or preferred cities', async () => {
+  class SilentAdvisor extends MockDestinationAdvisor {
+    override async suggest(): Promise<string[]> {
+      throw new Error('should not be asked');
+    }
+  }
+  const listEngine = new RankingEngine(new SilentAdvisor(), new MockFlightProvider(), new InMemoryTagStore());
+  const { ranked, rejected } = await listEngine.rank(listTrip);
+  // Noa also prefers Prague, which is not on the list.
+  assert.deepEqual([...ranked, ...rejected].map((a) => a.candidate.destination).sort(), ['Lisbon', 'Rome']);
+
+  const single: TripRequest = { ...listTrip, destination: { mode: 'list', cities: ['Rome', 'Rome'] } };
+  await assert.rejects(engine().rank(single), /2 to 10/);
+});
+
+test('engine: an event outside the list or the fixed city stops the search', async () => {
+  const events = [{ name: 'Match', city: 'Bangkok', startsAt: '2027-10-15T20:00' }];
+  const members = [{ ...soloTrip.members[0]!, events }];
+  const list: TripRequest = { ...soloTrip, members, destination: { mode: 'list', cities: ['Rome', 'Lisbon'] } };
+  await assert.rejects(engine().rank(list), /not one of the trip's destinations/);
+  await assert.rejects(engine().rank({ ...list, destination: { mode: 'fixed', city: 'Rome' } }), /not one of/);
+});
+
+test('dates: a stay that starts on the event day is used only when nothing starts earlier', async () => {
+  const starts = async (from: string) => {
+    const events = [{ name: 'Match', city: 'Lisbon', startsAt: '2027-09-18T20:00' }];
+    const dan = member('Dan', 'London', { availability: [{ from, to: '2027-09-21' }], events });
+    const candidates = await generateCandidates({ ...soloTrip, members: [dan] }, new MockDestinationAdvisor());
+    return candidates.map((candidate) => candidate.dates.from);
+  };
+  assert.deepEqual(await starts('2027-09-15'), ['2027-09-15', '2027-09-16', '2027-09-17']);
+  assert.deepEqual(await starts('2027-09-18'), ['2027-09-18']);
+});
+
+test('engine: a member who lives at the destination needs no flight and loses no points', async () => {
+  const { ranked, rejected } = await engine().rank({
+    ...soloTrip,
+    destination: { mode: 'list', cities: ['Rome', 'Lisbon'] },
+    members: [soloTrip.members[0]!, member('Gaia', 'Rome', { availability: soloTrip.members[0]!.availability })],
+  });
+  const rome = ranked.find((a) => a.candidate.destination === 'Rome')!;
+  assert.equal(rome.members[1]!.flight, null);
+  assert.equal(rome.members[1]!.flightRatio, 1);
+  assert.equal(rome.connectionPenalty, 0);
+  // Gaia has no mock flight to Lisbon, so that one is still rejected.
+  assert.deepEqual([...new Set(rejected.map((r) => r.candidate.destination))], ['Lisbon']);
+});
+
 test('engine: an open destination appears once, with its best dates', async () => {
   const { ranked } = await engine().rank(soloTrip);
   const cities = ranked.map((a) => a.candidate.destination);
@@ -146,7 +193,7 @@ test('engine: an open destination appears once, with its best dates', async () =
 test('engine: a fixed destination compares dates only', async () => {
   const { ranked } = await engine().rank({
     ...soloTrip,
-    fixedDestination: 'Lisbon',
+    destination: { mode: 'fixed', city: 'Lisbon' },
   });
   assert.deepEqual(ranked.map((a) => a.candidate.destination), ['Lisbon', 'Lisbon']);
 });

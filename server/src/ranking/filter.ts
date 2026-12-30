@@ -32,6 +32,10 @@ export async function filterCandidate(
 
   const flights: MemberFlight[] = [];
   for (const member of members) {
+    if (member.origin === candidate.destination) {
+      flights.push({ member, flight: null });
+      continue;
+    }
     const options = await flightProvider.search(member.origin, candidate.destination, candidate.dates);
     if (options.length === 0) return { candidate, reason: `${member.name} has no round trip from ${member.origin}` };
 

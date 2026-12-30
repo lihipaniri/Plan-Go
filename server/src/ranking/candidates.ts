@@ -42,26 +42,46 @@ export function pickSpread<T>(items: T[], count: number): T[] {
   return Array.from({ length: count }, (_, i) => items[Math.round((i * (items.length - 1)) / (count - 1))]!);
 }
 
+/** The one city where all must-attend events take place, or undefined when there are none. */
+function eventCityOf(events: MustAttendEvent[]): string | undefined {
+  const cities = [...new Set(events.map((event) => event.city))];
+  if (cities.length > 1) {
+    throw new Error(`Must-attend events are in different cities: ${cities.join(', ')}. A trip has one destination.`);
+  }
+  return cities[0];
+}
+
 async function destinationsFor(trip: TripRequest, eventCity: string | undefined, advisor: DestinationAdvisor): Promise<string[]> {
-  if (trip.fixedDestination) return [trip.fixedDestination];
-  if (eventCity) return [eventCity];
-  const chosen = trip.members.flatMap((member) => member.preferredCities);
-  const suggested = chosen.length === 0 || trip.wantsMoreIdeas ? await advisor.suggest(trip.members) : [];
-  return [...new Set([...chosen, ...suggested])].slice(0, LIMITS.destinations);
+  const choice = trip.destination;
+  if (choice.mode === 'open') {
+    if (eventCity) return [eventCity];
+    const preferred = trip.members.flatMap((member) => member.preferredCities);
+    return [...new Set([...preferred, ...(await advisor.suggest(trip.members))])].slice(0, LIMITS.destinations);
+  }
+
+  const cities = choice.mode === 'fixed' ? [choice.city] : [...new Set(choice.cities)];
+  if (choice.mode === 'list' && (cities.length < 2 || cities.length > LIMITS.destinations)) {
+    throw new Error(`A destination list needs 2 to ${LIMITS.destinations} different cities.`);
+  }
+  if (!eventCity) return cities;
+  if (!cities.includes(eventCity)) {
+    throw new Error(`A must-attend event is in ${eventCity}, which is not one of the trip's destinations.`);
+  }
+  return [eventCity];
+}
+
+/** Stays that include every event. Stays that start on an event's day are used only if there is nothing earlier. */
+function staysForEvents(stays: DateRange[], events: MustAttendEvent[]): DateRange[] {
+  const matching = stays.filter((stay) => events.every((event) => includesEvent(stay, event)));
+  const early = matching.filter((stay) => events.every((event) => stay.from < event.startsAt.slice(0, 10)));
+  return early.length > 0 ? early : matching;
 }
 
 /** Step 1: destinations paired with date ranges that suit all members. */
 export async function generateCandidates(trip: TripRequest, advisor: DestinationAdvisor): Promise<Candidate[]> {
   const events = trip.members.flatMap((member) => member.events);
-  const eventCities = [...new Set(events.map((event) => event.city))];
-  if (eventCities.length > 1) {
-    throw new Error(`Must-attend events are in different cities: ${eventCities.join(', ')}. A trip has one destination.`);
-  }
-
-  // Stays that miss an event are dropped before picking, so they do not use up the limit.
-  const stays = commonStays(trip.members, trip.nights).filter((stay) => events.every((event) => includesEvent(stay, event)));
-  const destinations = await destinationsFor(trip, eventCities[0], advisor);
-  return destinations.flatMap((destination) =>
-    pickSpread(stays, LIMITS.dateRanges).map((dates) => ({ destination, dates })),
-  );
+  const destinations = await destinationsFor(trip, eventCityOf(events), advisor);
+  // Events narrow the stays before picking, so unusable stays do not use up the limit.
+  const stays = pickSpread(staysForEvents(commonStays(trip.members, trip.nights), events), LIMITS.dateRanges);
+  return destinations.flatMap((destination) => stays.map((dates) => ({ destination, dates })));
 }

@@ -36,10 +36,12 @@ export const groupTrip: TripRequest = {
       prefersDirect: true,
     }),
   ],
-  fixedDestination: null,
-  wantsMoreIdeas: true,
+  destination: { mode: 'open' },
   nights: 3,
 };
+
+/** The same friends, comparing only a list the organizer entered. */
+export const listTrip: TripRequest = { ...groupTrip, destination: { mode: 'list', cities: ['Rome', 'Lisbon'] } };
 
 /** One planner with no destination in mind. */
 export const soloTrip: TripRequest = {
@@ -49,7 +51,6 @@ export const soloTrip: TripRequest = {
       interests: ['culinary', 'nightlife'],
     }),
   ],
-  fixedDestination: null,
-  wantsMoreIdeas: false,
+  destination: { mode: 'open' },
   nights: 3,
 };

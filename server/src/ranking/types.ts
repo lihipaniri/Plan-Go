@@ -33,17 +33,21 @@ export interface Member {
   interests: Interest[];
   pace: Pace | null;
   limitations: Limitation[];
+  /** Raises the fit. Adds destinations only when the trip's destination is open. */
   preferredCities: string[];
   events: MustAttendEvent[];
 }
 
-/** A trip has exactly one destination. */
+/** Chosen when the trip is created: the system suggests, a list of cities to compare, or one city. */
+export type DestinationChoice =
+  | { mode: 'open' }
+  | { mode: 'list'; cities: string[] }
+  | { mode: 'fixed'; city: string };
+
+/** A trip ends up with exactly one destination. */
 export interface TripRequest {
   members: Member[];
-  /** Set when the organizer fixed the destination in advance; only dates are then compared. */
-  fixedDestination: string | null;
-  /** Ask the LLM for destinations in addition to the cities the members chose. */
-  wantsMoreIdeas: boolean;
+  destination: DestinationChoice;
   /** Trip length, set by the organizer when the search starts. */
   nights: number;
 }
@@ -76,7 +80,8 @@ export interface FlightOption {
 
 export interface MemberFlight {
   member: Member;
-  flight: FlightOption;
+  /** null when the destination is the member's own city, so no flight is needed. */
+  flight: FlightOption | null;
 }
 
 /** A candidate that passed the filter, with the flight chosen for each member. */
@@ -95,8 +100,8 @@ export interface MemberResult {
   name: string;
   /** 0..1, or null when the member chose no preferences at all. */
   fit: number | null;
-  flight: FlightOption;
-  /** The member's shortest round trip among the candidates / the round trip to this one. */
+  flight: FlightOption | null;
+  /** 1 when no flight is needed. Otherwise: the member's shortest round trip among the candidates / the round trip to this one. */
   flightRatio: number;
 }
 

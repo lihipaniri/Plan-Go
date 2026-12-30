@@ -1,6 +1,6 @@
 import { hasConnection, totalHours } from './flights';
 import { InMemoryTagStore, MockDestinationAdvisor, MockFlightProvider } from './mock/mock-providers';
-import { groupTrip, soloTrip } from './mock/scenarios';
+import { groupTrip, listTrip, soloTrip } from './mock/scenarios';
 import { RankingEngine } from './ranking-engine';
 import { TripRequest } from './types';
 
@@ -38,7 +38,9 @@ async function show(title: string, trip: TripRequest): Promise<void> {
         Object.fromEntries(
           alternative.members.map(({ name, flight, flightRatio }) => [
             name,
-            `${totalHours(flight)}h${hasConnection(flight) ? ' (stop)' : ''} ${flightRatio.toFixed(2)}`,
+            flight
+              ? `${totalHours(flight)}h${hasConnection(flight) ? ' (stop)' : ''} ${flightRatio.toFixed(2)}`
+              : 'home 1.00',
           ]),
         ),
       ]),
@@ -62,6 +64,7 @@ async function show(title: string, trip: TripRequest): Promise<void> {
 async function main(): Promise<void> {
   console.log('Mock data: flight times and destination tags are illustrative.');
   await show('Group trip: 4 friends, 4 origins, open destination', groupTrip);
+  await show('Same group, choosing from a list: Rome or Lisbon', listTrip);
   await show('Single planner: open destination, fairness off', soloTrip);
 }
 
