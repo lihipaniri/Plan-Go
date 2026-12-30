@@ -1,0 +1,111 @@
+export const INTERESTS = ['culinary', 'culture', 'nightlife', 'nature', 'shopping', 'casino'] as const;
+export const PACES = ['relaxed', 'balanced', 'intensive'] as const;
+export const LIMITATIONS = ['avoidLongWalks', 'wheelchair', 'vegetarian', 'withChildren'] as const;
+
+export type Interest = (typeof INTERESTS)[number];
+export type Pace = (typeof PACES)[number];
+export type Limitation = (typeof LIMITATIONS)[number];
+
+/** Calendar date, YYYY-MM-DD. */
+export type IsoDate = string;
+/** Local time at the destination, YYYY-MM-DDTHH:mm. */
+export type LocalDateTime = string;
+
+export interface DateRange {
+  from: IsoDate;
+  to: IsoDate;
+}
+
+export interface MustAttendEvent {
+  name: string;
+  city: string;
+  startsAt: LocalDateTime;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  origin: string;
+  availability: DateRange[];
+  blockedDates: IsoDate[];
+  /** A preference, not a hard constraint: a connection costs points but does not disqualify. */
+  prefersDirect: boolean;
+  interests: Interest[];
+  pace: Pace | null;
+  limitations: Limitation[];
+  preferredCities: string[];
+  events: MustAttendEvent[];
+}
+
+/** A trip has exactly one destination. */
+export interface TripRequest {
+  members: Member[];
+  /** Set when the organizer fixed the destination in advance; only dates are then compared. */
+  fixedDestination: string | null;
+  /** Ask the LLM for destinations in addition to the cities the members chose. */
+  wantsMoreIdeas: boolean;
+  /** Trip length, set by the organizer when the search starts. */
+  nights: number;
+}
+
+/** Yes/no tags the LLM gives a destination. */
+export interface DestinationTags {
+  interests: Record<Interest, boolean>;
+  paces: Record<Pace, boolean>;
+  limitations: Record<Limitation, boolean>;
+}
+
+export interface Candidate {
+  destination: string;
+  dates: DateRange;
+}
+
+export interface FlightOption {
+  stops: number;
+  /** Total travel time, including the wait at a connection. */
+  durationHours: number;
+  arrivesAt: LocalDateTime;
+}
+
+export interface MemberFlight {
+  member: Member;
+  flight: FlightOption;
+}
+
+/** A candidate that passed the filter, with the flight chosen for each member. */
+export interface FeasibleCandidate {
+  candidate: Candidate;
+  flights: MemberFlight[];
+}
+
+export interface RejectedCandidate {
+  candidate: Candidate;
+  reason: string;
+}
+
+export interface MemberResult {
+  memberId: string;
+  name: string;
+  /** 0..1, or null when the member chose no preferences at all. */
+  fit: number | null;
+  flight: FlightOption;
+  /** The member's shortest flight among the candidates / the flight to this one. */
+  flightRatio: number;
+}
+
+/** Every number behind a score, so the screen and the explainer can show why. */
+export interface RankedAlternative {
+  candidate: Candidate;
+  score: number;
+  fit: number | null;
+  travel: number;
+  /** null in a single-planner trip. */
+  fairness: number | null;
+  connectionPenalty: number;
+  members: MemberResult[];
+}
+
+export interface RankingResult {
+  ranked: RankedAlternative[];
+  rejected: RejectedCandidate[];
+}
