@@ -43,7 +43,7 @@ export const groupTrip: TripRequest = {
 };
 
 /** The same friends, comparing only a list the organizer entered. */
-export const listTrip: TripRequest = { ...groupTrip, destination: { mode: 'list', cities: ['Rome', 'Lisbon'] } };
+export const listTrip: TripRequest = { ...groupTrip, destination: { mode: 'list', cities: ['Rome', 'Lisbon', 'Prague', 'Athens', 'Amsterdam', 'Tokyo', 'Bangkok'] } };
 
 /** One planner with no destination in mind. */
 export const soloTrip: TripRequest = {

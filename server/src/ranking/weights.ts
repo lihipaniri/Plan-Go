@@ -11,8 +11,19 @@ export const WEIGHTS = {
   connection: { penalty: 0.1, acceptsStops: 0.5, prefersDirect: 1 },
 } as const;
 
-/** Keeps the number of flight searches bounded. */
-export const LIMITS = { destinations: 10, candidates: 30 } as const;
+export const LIMITS = {
+  /** Cities the organizer can enter in a list. */
+  listedDestinations: 10,
+  /** Suggestions used from one LLM answer. */
+  suggestions: 20,
+  /** Destinations that get a flight search. */
+  searchedDestinations: 5,
+  /** Destination and date pairs in one search. */
+  candidates: 30,
+} as const;
+
+/** A rough one-way flight time, used only to choose which destinations to search. */
+export const FLIGHT_ESTIMATE = { kmPerHour: 800, fixedHours: 0.7 } as const;
 
 export interface WeightedPart {
   weight: number;

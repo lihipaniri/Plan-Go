@@ -19,7 +19,7 @@ npm test
 
 | Step | File | What it does |
 |---|---|---|
-| 1. Candidates | `candidates.ts` | Destinations (open, list or fixed) × dates that suit everyone |
+| 1. Candidates | `candidates.ts`, `shortlist.ts` | The 5 best destinations by estimated score × dates that suit everyone |
 | 2. Filter | `filter.ts` | Rejects a candidate when a member has no round trip or would miss a must-attend event |
 | 3. Algorithm 1 | `tags.ts`, `fit.ts` | LLM yes/no tags, checked in code, then a fit per member |
 | 4. Algorithm 2 | `score.ts` | One group score per candidate, sorted, with tie-breaks |
@@ -37,25 +37,29 @@ Travel and fairness use round-trip flight time, connection waits included. A sto
 
 The organizer chooses the destination mode when creating the trip:
 
-| Mode | Destinations checked | LLM suggests |
+| Mode | Possible destinations | LLM suggests |
 |---|---|---|
-| `open` | Cities members prefer, then LLM suggestions, up to 10 | Yes |
+| `open` | Cities members prefer and up to 20 LLM suggestions | Yes |
 | `list` | Only the 2 to 10 listed cities | No |
 | `fixed` | One city; only dates are compared | No |
+
+With more than 5 possible destinations, only the 5 with the highest estimated score get a flight search, in every mode.
+The estimate is the ranking formula with a flight time of `distance in km / 800 + 0.7` hours each way and no stops.
+The rest are returned in `notChecked` with the reason. The final ranking uses only flights that were found.
 
 In `list` and `fixed`, preferred cities only raise the fit. The LLM still tags destinations in every mode.
 
 ## Real and mock
 
 The calculation, filter and date logic are real and tested, including the worked examples from the document.
-The LLM, the flight search and the tag table are mocks behind the interfaces in `providers.ts`.
+The LLM, the flight search, city coordinates and the tag table are mocks behind the interfaces in `providers.ts`.
 Not built yet: NestJS module and API, background jobs, database, trade-off explanations.
 
 ## Assumptions where the document does not decide
 
 - "Prefers direct" costs points and does not disqualify.
 - The organizer sets a range of trip lengths in nights. Length does not affect the score.
-- At most 10 destinations and 30 candidates are checked, so fewer destinations get more date ranges each: 3 for 10 destinations, 10 for 3, up to 30 for a fixed one. They are shared between the lengths, shortest first, and spread from the earliest to the latest possible stay.
+- At most 30 candidates are checked, so fewer destinations get more date ranges each: 6 for 5 destinations, 10 for 3, up to 30 for a fixed one. They are shared between the lengths, shortest first, and spread from the earliest to the latest possible stay.
 - A must-attend event's city is the only destination. The search stops if events are in two cities, or if the city is not in the list or not the fixed one.
 - Stays that start before the event's day are preferred; same-day arrival is used only when there is nothing earlier.
 - A member whose own city is the destination needs no flight: ratio 1, no connection penalty.

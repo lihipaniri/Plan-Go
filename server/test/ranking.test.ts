@@ -3,14 +3,15 @@ import { test } from 'node:test';
 import { commonStays, generateCandidates, pickSpread, pickStays } from '../src/ranking/candidates';
 import { chooseFlight } from '../src/ranking/filter';
 import { memberFit } from '../src/ranking/fit';
-import { InMemoryTagStore, MockDestinationAdvisor, MockFlightProvider } from '../src/ranking/mock/mock-providers';
+import { InMemoryTagStore, MockCityLocator, MockDestinationAdvisor, MockFlightProvider } from '../src/ranking/mock/mock-providers';
 import { groupTrip, listTrip, member, soloTrip } from '../src/ranking/mock/scenarios';
 import { RankingEngine } from '../src/ranking/ranking-engine';
 import { ScoringInput, rankCandidates } from '../src/ranking/score';
+import { distanceKm, shortlist } from '../src/ranking/shortlist';
 import { parseTags } from '../src/ranking/tags';
-import { FlightOption, Member, TripRequest } from '../src/ranking/types';
+import { DateRange, FlightOption, Member, TripRequest } from '../src/ranking/types';
 
-const engine = () => new RankingEngine(new MockDestinationAdvisor(), new MockFlightProvider(), new InMemoryTagStore());
+const engine = () => new RankingEngine(new MockDestinationAdvisor(), new MockFlightProvider(), new InMemoryTagStore(), new MockCityLocator());
 const near = (actual: number | null, expected: number, tolerance = 0.005) =>
   assert.ok(actual !== null && Math.abs(actual - expected) <= tolerance, `${actual} is not close to ${expected}`);
 const flight = (durationHours: number, stops = 0): FlightOption => ({
@@ -134,18 +135,63 @@ test('dates: an invalid range of trip lengths is refused', async () => {
   await assert.rejects(engine().rank({ ...soloTrip, minNights: 4, maxNights: 3 }), /longest length/);
 });
 
-test('dates: 30 candidates are shared between the destinations', async () => {
+test('dates: 30 candidates are shared between the destinations', () => {
   const free = member('A', 'X', { availability: [{ from: '2027-01-01', to: '2027-03-31' }] });
-  const count = async (cities: string[]) => {
-    const destination: TripRequest['destination'] =
-      cities.length === 1 ? { mode: 'fixed', city: cities[0]! } : { mode: 'list', cities };
-    const trip: TripRequest = { members: [free], destination, minNights: 3, maxNights: 3 };
-    return (await generateCandidates(trip, new MockDestinationAdvisor())).length / cities.length;
+  const trip: TripRequest = { members: [free], destination: { mode: 'open' }, minNights: 3, maxNights: 3 };
+  const perDestination = (count: number) => {
+    const cities = Array.from({ length: count }, (_, i) => `City ${i}`);
+    return generateCandidates(trip, cities).length / count;
   };
-  const cities = Array.from({ length: 10 }, (_, i) => `City ${i}`);
-  assert.equal(await count(cities), 3);
-  assert.equal(await count(cities.slice(0, 3)), 10);
-  assert.equal(await count(cities.slice(0, 1)), 30);
+  assert.equal(perDestination(5), 6);
+  assert.equal(perDestination(3), 10);
+  assert.equal(perDestination(1), 30);
+});
+
+test('estimated flight time: distance / 800 + 0.7 hours each way', async () => {
+  const locator = new MockCityLocator();
+  const km = distanceKm((await locator.locate('Tel Aviv'))!, (await locator.locate('Rome'))!);
+  assert.ok(km > 2200 && km < 2320, `${km}`);
+});
+
+test('shortlist: 5 destinations or fewer are all kept, without tags or coordinates', async () => {
+  const unused = async () => assert.fail('should not be asked');
+  const cities = ['A', 'B', 'C', 'D', 'E'];
+  assert.deepEqual(await shortlist(cities, soloTrip.members, unused, { locate: unused }), { kept: cities, notChecked: [] });
+});
+
+test('shortlist: the 5 best estimates are searched and the rest are reported, also for a list', async () => {
+  const searched = new Set<string>();
+  class RecordingFlights extends MockFlightProvider {
+    override async search(origin: string, destination: string, range: DateRange) {
+      searched.add(destination);
+      return super.search(origin, destination, range);
+    }
+  }
+  const recording = new RankingEngine(
+    new MockDestinationAdvisor(),
+    new RecordingFlights(),
+    new InMemoryTagStore(),
+    new MockCityLocator(),
+  );
+  const { notChecked } = await recording.rank(listTrip);
+  assert.deepEqual([...searched].sort(), ['Bangkok', 'Lisbon', 'Prague', 'Rome', 'Tokyo']);
+  assert.deepEqual(notChecked.map((d) => d.destination), ['Amsterdam', 'Athens']);
+  assert.match(notChecked[0]!.reason, /5 highest estimated scores/);
+});
+
+test('shortlist: a member who lives at a destination needs no estimated flight', async () => {
+  const cities = ['Rome', 'Lisbon', 'Prague', 'Athens', 'Amsterdam', 'Tokyo'];
+  const advisor = new MockDestinationAdvisor();
+  const tagsOf = async (city: string) => parseTags(await advisor.tag(city));
+  // No preferences, so only the flight decides: home first, the farthest city dropped.
+  const { kept, notChecked } = await shortlist(cities, [member('Gaia', 'Rome')], tagsOf, new MockCityLocator());
+  assert.equal(kept[0], 'Rome');
+  assert.deepEqual(notChecked.map((d) => d.destination), ['Tokyo']);
+});
+
+test('shortlist: an unknown city stops the search with its name', async () => {
+  const trip: TripRequest = { ...listTrip, members: [{ ...listTrip.members[0]!, origin: 'Atlantis' }] };
+  await assert.rejects(engine().rank(trip), /Unknown city: Atlantis/);
 });
 
 test('a member who prefers direct gets a direct flight even when a connection is shorter', () => {
@@ -185,8 +231,8 @@ test('engine: a list is compared as entered, without LLM suggestions or preferre
       throw new Error('should not be asked');
     }
   }
-  const listEngine = new RankingEngine(new SilentAdvisor(), new MockFlightProvider(), new InMemoryTagStore());
-  const { ranked, rejected } = await listEngine.rank(listTrip);
+  const listEngine = new RankingEngine(new SilentAdvisor(), new MockFlightProvider(), new InMemoryTagStore(), new MockCityLocator());
+  const { ranked, rejected } = await listEngine.rank({ ...listTrip, destination: { mode: 'list', cities: ['Rome', 'Lisbon'] } });
   // Noa also prefers Prague, which is not on the list.
   assert.deepEqual([...ranked, ...rejected].map((a) => a.candidate.destination).sort(), ['Lisbon', 'Rome']);
 
@@ -206,7 +252,7 @@ test('dates: a stay that starts on the event day is used only when nothing start
   const starts = async (from: string, maxNights = 3) => {
     const events = [{ name: 'Match', city: 'Lisbon', startsAt: '2027-09-18T20:00' }];
     const dan = member('Dan', 'London', { availability: [{ from, to: '2027-09-21' }], events });
-    const candidates = await generateCandidates({ ...soloTrip, members: [dan], minNights: 3, maxNights }, new MockDestinationAdvisor());
+    const candidates = generateCandidates({ ...soloTrip, members: [dan], minNights: 3, maxNights }, ['Lisbon']);
     return candidates.map((candidate) => candidate.dates.from);
   };
   assert.deepEqual(await starts('2027-09-15'), ['2027-09-15', '2027-09-16', '2027-09-17']);
@@ -253,7 +299,7 @@ test('invalid LLM tags are rejected, and a tagged destination is not sent to the
       return super.tag(destination);
     }
   }
-  const shared = new RankingEngine(new CountingAdvisor(), new MockFlightProvider(), new InMemoryTagStore());
+  const shared = new RankingEngine(new CountingAdvisor(), new MockFlightProvider(), new InMemoryTagStore(), new MockCityLocator());
   await shared.rank(soloTrip);
   const afterFirst = calls;
   await shared.rank(soloTrip);

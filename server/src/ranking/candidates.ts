@@ -74,17 +74,20 @@ function eventCityOf(events: MustAttendEvent[]): string | undefined {
   return cities[0];
 }
 
-async function destinationsFor(trip: TripRequest, eventCity: string | undefined, advisor: DestinationAdvisor): Promise<string[]> {
+/** Every destination the trip could have, before the shortlist. */
+export async function possibleDestinations(trip: TripRequest, advisor: DestinationAdvisor): Promise<string[]> {
+  const eventCity = eventCityOf(trip.members.flatMap((member) => member.events));
   const choice = trip.destination;
   if (choice.mode === 'open') {
     if (eventCity) return [eventCity];
     const preferred = trip.members.flatMap((member) => member.preferredCities);
-    return [...new Set([...preferred, ...(await advisor.suggest(trip.members))])].slice(0, LIMITS.destinations);
+    const suggested = (await advisor.suggest(trip.members)).slice(0, LIMITS.suggestions);
+    return [...new Set([...preferred, ...suggested])];
   }
 
   const cities = choice.mode === 'fixed' ? [choice.city] : [...new Set(choice.cities)];
-  if (choice.mode === 'list' && (cities.length < 2 || cities.length > LIMITS.destinations)) {
-    throw new Error(`A destination list needs 2 to ${LIMITS.destinations} different cities.`);
+  if (choice.mode === 'list' && (cities.length < 2 || cities.length > LIMITS.listedDestinations)) {
+    throw new Error(`A destination list needs 2 to ${LIMITS.listedDestinations} different cities.`);
   }
   if (!eventCity) return cities;
   if (!cities.includes(eventCity)) {
@@ -107,13 +110,12 @@ function staysForEvents(staysByLength: DateRange[][], events: MustAttendEvent[])
   return early.some((stays) => stays.length > 0) ? early : matching;
 }
 
-/** Step 1: destinations paired with date ranges that suit all members. */
-export async function generateCandidates(trip: TripRequest, advisor: DestinationAdvisor): Promise<Candidate[]> {
+/** Destinations paired with date ranges that suit all members. */
+export function generateCandidates(trip: TripRequest, destinations: string[]): Candidate[] {
   if (trip.minNights < 1 || trip.maxNights < trip.minNights) {
     throw new Error('The trip length must be at least one night, and the longest length at least the shortest.');
   }
   const events = trip.members.flatMap((member) => member.events);
-  const destinations = await destinationsFor(trip, eventCityOf(events), advisor);
   // Events narrow the stays before picking, so unusable stays do not use up the limit.
   const perDestination = Math.floor(LIMITS.candidates / destinations.length);
   const lengths = Array.from({ length: trip.maxNights - trip.minNights + 1 }, (_, i) => trip.minNights + i);

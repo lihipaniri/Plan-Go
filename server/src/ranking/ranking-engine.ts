@@ -1,8 +1,9 @@
-import { generateCandidates } from './candidates';
+import { generateCandidates, possibleDestinations } from './candidates';
 import { filterCandidate } from './filter';
 import { memberFit } from './fit';
-import { DestinationAdvisor, FlightProvider, TagStore } from './providers';
+import { CityLocator, DestinationAdvisor, FlightProvider, TagStore } from './providers';
 import { ScoringInput, rankCandidates } from './score';
+import { shortlist } from './shortlist';
 import { getTags } from './tags';
 import { FeasibleCandidate, RankedAlternative, RankingResult, RejectedCandidate, TripRequest } from './types';
 
@@ -17,11 +18,16 @@ export class RankingEngine {
     private readonly advisor: DestinationAdvisor,
     private readonly flights: FlightProvider,
     private readonly tagStore: TagStore,
+    private readonly locator: CityLocator,
   ) {}
 
   async rank(trip: TripRequest): Promise<RankingResult> {
-    // Step 1: candidates (the organizer's destination choice × common dates)
-    const candidates = await generateCandidates(trip, this.advisor);
+    const tagsOf = (destination: string) => getTags(destination, this.advisor, this.tagStore);
+
+    // Step 1: candidates (the organizer's destination choice, up to 5 of them, × common dates)
+    const possible = await possibleDestinations(trip, this.advisor);
+    const { kept, notChecked } = await shortlist(possible, trip.members, tagsOf, this.locator);
+    const candidates = generateCandidates(trip, kept);
 
     // Step 2: hard constraints
     const feasible: FeasibleCandidate[] = [];
@@ -35,7 +41,7 @@ export class RankingEngine {
     // Step 3: algorithm 1, fit per member
     const inputs: ScoringInput[] = [];
     for (const { candidate, flights } of feasible) {
-      const tags = await getTags(candidate.destination, this.advisor, this.tagStore);
+      const tags = await tagsOf(candidate.destination);
       inputs.push({
         candidate,
         members: flights.map(({ member, flight }) => ({
@@ -48,6 +54,6 @@ export class RankingEngine {
 
     // Step 4: algorithm 2, group score and order
     const ranked = rankCandidates(inputs);
-    return { ranked: trip.destination.mode === 'fixed' ? ranked : bestDatesPerDestination(ranked), rejected };
+    return { ranked: trip.destination.mode === 'fixed' ? ranked : bestDatesPerDestination(ranked), rejected, notChecked };
   }
 }

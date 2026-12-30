@@ -1,18 +1,18 @@
 import { hasConnection, totalHours } from './flights';
-import { Candidate, FlightOption, Member, MemberResult, RankedAlternative } from './types';
+import { Candidate, Member, MemberResult, RankedAlternative, RoundTrip } from './types';
 import { WEIGHTS, mean, weightedAverage } from './weights';
 
-export interface ScoringInput {
-  candidate: Candidate;
-  members: { member: Member; flight: FlightOption | null; fit: number | null }[];
+export interface ScoringInput<C = Candidate> {
+  candidate: C;
+  members: { member: Member; flight: RoundTrip | null; fit: number | null }[];
 }
 
-function connectionPoints(member: Member, flight: FlightOption | null): number {
+function connectionPoints(member: Member, flight: RoundTrip | null): number {
   if (!flight || !hasConnection(flight)) return 0;
   return member.prefersDirect ? WEIGHTS.connection.prefersDirect : WEIGHTS.connection.acceptsStops;
 }
 
-function scoreOne(input: ScoringInput, shortest: Map<string, number>): RankedAlternative {
+function scoreOne<C>(input: ScoringInput<C>, shortest: Map<string, number>): RankedAlternative<C> {
   const members: MemberResult[] = input.members.map(({ member, flight, fit }) => ({
     memberId: member.id,
     name: member.name,
@@ -45,13 +45,13 @@ function scoreOne(input: ScoringInput, shortest: Map<string, number>): RankedAlt
   return { candidate: input.candidate, score: weighted! - connectionPenalty, fit, travel, fairness, connectionPenalty, members };
 }
 
-const lowestFit = (alternative: RankedAlternative) => Math.min(...alternative.members.map((member) => member.fit ?? 1));
-const meanFlight = (alternative: RankedAlternative) =>
+const lowestFit = (alternative: RankedAlternative<unknown>) => Math.min(...alternative.members.map((member) => member.fit ?? 1));
+const meanFlight = (alternative: RankedAlternative<unknown>) =>
   mean(alternative.members.map((member) => (member.flight ? totalHours(member.flight) : 0)));
 /** Scores that look the same to the user, in whole percents, count as a tie. */
 const percent = (value: number) => Math.round(value * 100);
 
-export function compareAlternatives(a: RankedAlternative, b: RankedAlternative): number {
+export function compareAlternatives(a: RankedAlternative<unknown>, b: RankedAlternative<unknown>): number {
   return (
     percent(b.score) - percent(a.score) ||
     percent(lowestFit(b)) - percent(lowestFit(a)) ||
@@ -60,7 +60,7 @@ export function compareAlternatives(a: RankedAlternative, b: RankedAlternative):
 }
 
 /** Algorithm 2: one score per candidate, sorted from best to worst. */
-export function rankCandidates(inputs: ScoringInput[]): RankedAlternative[] {
+export function rankCandidates<C>(inputs: ScoringInput<C>[]): RankedAlternative<C>[] {
   const shortest = new Map<string, number>();
   for (const { members } of inputs) {
     for (const { member, flight } of members) {

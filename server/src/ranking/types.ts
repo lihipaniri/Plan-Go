@@ -71,10 +71,13 @@ export interface FlightLeg {
   durationHours: number;
 }
 
-/** A round trip: the ranking counts both directions. */
-export interface FlightOption {
+/** The ranking counts both directions. */
+export interface RoundTrip {
   outbound: FlightLeg;
   inbound: FlightLeg;
+}
+
+export interface FlightOption extends RoundTrip {
   /** When the outbound flight lands. */
   arrivesAt: LocalDateTime;
 }
@@ -96,19 +99,31 @@ export interface RejectedCandidate {
   reason: string;
 }
 
+export interface Coordinates {
+  lat: number;
+  lon: number;
+}
+
+/** A possible destination that was left out before the flight search. */
+export interface UncheckedDestination {
+  destination: string;
+  estimatedScore: number;
+  reason: string;
+}
+
 export interface MemberResult {
   memberId: string;
   name: string;
   /** 0..1, or null when the member chose no preferences at all. */
   fit: number | null;
-  flight: FlightOption | null;
+  flight: RoundTrip | null;
   /** 1 when no flight is needed. Otherwise: the member's shortest round trip among the candidates / the round trip to this one. */
   flightRatio: number;
 }
 
 /** Every number behind a score, so the screen and the explainer can show why. */
-export interface RankedAlternative {
-  candidate: Candidate;
+export interface RankedAlternative<C = Candidate> {
+  candidate: C;
   score: number;
   fit: number | null;
   travel: number;
@@ -121,4 +136,5 @@ export interface RankedAlternative {
 export interface RankingResult {
   ranked: RankedAlternative[];
   rejected: RejectedCandidate[];
+  notChecked: UncheckedDestination[];
 }
