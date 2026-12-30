@@ -92,7 +92,7 @@ test('a tie goes to the destination whose least satisfied member is happier, the
   assert.equal(byFlight[0]!.candidate.destination, 'Shorter');
 });
 
-test('dates: stays of the requested length on which everyone is free, at most three, spread out', () => {
+test('dates: stays of the requested length on which everyone is free, spread out when there are too many', () => {
   const members = [
     member('A', 'X', { availability: [{ from: '2027-09-01', to: '2027-09-10' }], blockedDates: ['2027-09-05'] }),
     member('B', 'Y', { availability: [{ from: '2027-09-03', to: '2027-09-20' }] }),
@@ -103,6 +103,20 @@ test('dates: stays of the requested length on which everyone is free, at most th
   ]);
   assert.deepEqual(commonStays(members, 5), []);
   assert.deepEqual(pickSpread([1, 2, 3, 4, 5], 3), [1, 3, 5]);
+});
+
+test('dates: 30 candidates are shared between the destinations', async () => {
+  const free = member('A', 'X', { availability: [{ from: '2027-01-01', to: '2027-03-31' }] });
+  const count = async (cities: string[]) => {
+    const destination: TripRequest['destination'] =
+      cities.length === 1 ? { mode: 'fixed', city: cities[0]! } : { mode: 'list', cities };
+    const trip: TripRequest = { members: [free], destination, nights: 3 };
+    return (await generateCandidates(trip, new MockDestinationAdvisor())).length / cities.length;
+  };
+  const cities = Array.from({ length: 10 }, (_, i) => `City ${i}`);
+  assert.equal(await count(cities), 3);
+  assert.equal(await count(cities.slice(0, 3)), 10);
+  assert.equal(await count(cities.slice(0, 1)), 30);
 });
 
 test('a member who prefers direct gets a direct flight even when a connection is shorter', () => {

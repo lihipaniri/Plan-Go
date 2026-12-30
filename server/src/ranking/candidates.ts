@@ -82,6 +82,7 @@ export async function generateCandidates(trip: TripRequest, advisor: Destination
   const events = trip.members.flatMap((member) => member.events);
   const destinations = await destinationsFor(trip, eventCityOf(events), advisor);
   // Events narrow the stays before picking, so unusable stays do not use up the limit.
-  const stays = pickSpread(staysForEvents(commonStays(trip.members, trip.nights), events), LIMITS.dateRanges);
+  const perDestination = Math.floor(LIMITS.candidates / destinations.length);
+  const stays = pickSpread(staysForEvents(commonStays(trip.members, trip.nights), events), perDestination);
   return destinations.flatMap((destination) => stays.map((dates) => ({ destination, dates })));
 }

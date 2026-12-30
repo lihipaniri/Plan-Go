@@ -12,7 +12,7 @@ export const WEIGHTS = {
 } as const;
 
 /** Keeps the number of flight searches bounded. */
-export const LIMITS = { destinations: 10, dateRanges: 3 } as const;
+export const LIMITS = { destinations: 10, candidates: 30 } as const;
 
 export interface WeightedPart {
   weight: number;
