@@ -94,7 +94,12 @@ test('a tie goes to the destination whose least satisfied member is happier, the
 
 test('dates: stays of the requested length on which everyone is free, spread out when there are too many', () => {
   const members = [
-    member('A', 'X', { availability: [{ from: '2027-09-01', to: '2027-09-10' }], blockedDates: ['2027-09-05'] }),
+    member('A', 'X', {
+      availability: [
+        { from: '2027-09-01', to: '2027-09-04' },
+        { from: '2027-09-06', to: '2027-09-10' },
+      ],
+    }),
     member('B', 'Y', { availability: [{ from: '2027-09-03', to: '2027-09-20' }] }),
   ];
   assert.deepEqual(commonStays(members, 3), [

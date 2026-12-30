@@ -23,11 +23,7 @@ function daysOf(range: DateRange): IsoDate[] {
 
 /** Every stay of the requested length on which all members are free on all days. */
 export function commonStays(members: Member[], nights: number): DateRange[] {
-  const freeDays = members.map((member) => {
-    const days = new Set(member.availability.flatMap(daysOf));
-    member.blockedDates.forEach((day) => days.delete(day));
-    return days;
-  });
+  const freeDays = members.map((member) => new Set(member.availability.flatMap(daysOf)));
   const isShared = (day: IsoDate) => freeDays.every((days) => days.has(day));
 
   return [...(freeDays[0] ?? [])]

@@ -26,8 +26,8 @@ export interface Member {
   id: string;
   name: string;
   origin: string;
+  /** The dates the member is free. Every other date is unavailable. */
   availability: DateRange[];
-  blockedDates: IsoDate[];
   /** A preference, not a hard constraint: a connection costs points but does not disqualify. */
   prefersDirect: boolean;
   interests: Interest[];

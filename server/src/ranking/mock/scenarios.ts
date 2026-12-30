@@ -6,7 +6,6 @@ export function member(name: string, origin: string, overrides: Partial<Member> 
     name,
     origin,
     availability: [{ from: '2027-09-09', to: '2027-09-12' }],
-    blockedDates: [],
     prefersDirect: false,
     interests: [],
     pace: null,
@@ -29,8 +28,10 @@ export const groupTrip: TripRequest = {
     member('Dan', 'London', { interests: ['nightlife', 'culinary'], pace: 'intensive' }),
     member('Yael', 'Berlin', { interests: ['culture', 'shopping'], pace: 'balanced', prefersDirect: true }),
     member('Omer', 'Paris', {
-      availability: [{ from: '2027-09-08', to: '2027-09-14' }],
-      blockedDates: ['2027-09-13'],
+      availability: [
+        { from: '2027-09-08', to: '2027-09-12' },
+        { from: '2027-09-14', to: '2027-09-16' },
+      ],
       interests: ['culinary', 'nightlife'],
       pace: 'relaxed',
       prefersDirect: true,
