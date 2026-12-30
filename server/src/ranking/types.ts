@@ -60,10 +60,17 @@ export interface Candidate {
   dates: DateRange;
 }
 
-export interface FlightOption {
+export interface FlightLeg {
   stops: number;
-  /** Total travel time, including the wait at a connection. */
+  /** Includes the wait at a connection. */
   durationHours: number;
+}
+
+/** A round trip: the ranking counts both directions. */
+export interface FlightOption {
+  outbound: FlightLeg;
+  inbound: FlightLeg;
+  /** When the outbound flight lands. */
   arrivesAt: LocalDateTime;
 }
 
@@ -89,7 +96,7 @@ export interface MemberResult {
   /** 0..1, or null when the member chose no preferences at all. */
   fit: number | null;
   flight: FlightOption;
-  /** The member's shortest flight among the candidates / the flight to this one. */
+  /** The member's shortest round trip among the candidates / the round trip to this one. */
   flightRatio: number;
 }
 

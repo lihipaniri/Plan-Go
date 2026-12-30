@@ -13,7 +13,11 @@ import { FlightOption, Member, TripRequest } from '../src/ranking/types';
 const engine = () => new RankingEngine(new MockDestinationAdvisor(), new MockFlightProvider(), new InMemoryTagStore());
 const near = (actual: number | null, expected: number, tolerance = 0.005) =>
   assert.ok(actual !== null && Math.abs(actual - expected) <= tolerance, `${actual} is not close to ${expected}`);
-const flight = (durationHours: number, stops = 0): FlightOption => ({ durationHours, stops, arrivesAt: '2027-09-09T12:00' });
+const flight = (durationHours: number, stops = 0): FlightOption => ({
+  outbound: { durationHours, stops },
+  inbound: { durationHours, stops },
+  arrivesAt: '2027-09-09T12:00',
+});
 const lisbonTags = async () => parseTags(await new MockDestinationAdvisor().tag('Lisbon'));
 const dates = { from: '2027-09-09', to: '2027-09-12' };
 
@@ -61,6 +65,16 @@ test('a single planner is scored 0.8 fit + 0.2 travel, without fairness', () => 
   assert.equal(ranked[0]!.fairness, null);
 });
 
+test('flight time and connections count both directions', () => {
+  const dan = member('Dan', 'A', { prefersDirect: true });
+  const leg = (durationHours: number, stops = 0) => ({ durationHours, stops });
+  const longReturn: FlightOption = { outbound: leg(3), inbound: leg(9, 1), arrivesAt: '2027-09-09T12:00' };
+  const ranked = rankCandidates([input('LongReturn', [[dan, longReturn, 0.8]]), input('Even', [[dan, flight(4), 0.8]])]);
+  assert.deepEqual(ranked.map((a) => a.candidate.destination), ['Even', 'LongReturn']);
+  near(ranked[1]!.travel, 8 / 12, 1e-9);
+  near(ranked[1]!.connectionPenalty, 0.1, 1e-9);
+});
+
 test('a tie goes to the destination whose least satisfied member is happier, then to shorter flights', () => {
   const a = member('A', 'X');
   const b = member('B', 'Y');
@@ -93,14 +107,14 @@ test('dates: stays of the requested length on which everyone is free, at most th
 
 test('a member who prefers direct gets a direct flight even when a connection is shorter', () => {
   const options = [flight(14), flight(13, 1)];
-  assert.equal(chooseFlight(member('A', 'X', { prefersDirect: true }), options)!.stops, 0);
-  assert.equal(chooseFlight(member('A', 'X'), options)!.stops, 1);
+  assert.equal(chooseFlight(member('A', 'X', { prefersDirect: true }), options)!.outbound.stops, 0);
+  assert.equal(chooseFlight(member('A', 'X'), options)!.outbound.stops, 1);
 });
 
 test('engine: a destination is rejected when one member has no flight, not because of a connection', async () => {
   const { ranked, rejected } = await engine().rank(groupTrip);
   assert.deepEqual(rejected.map((r) => r.candidate.destination), ['Prague']);
-  assert.match(rejected[0]!.reason, /Omer has no flight/);
+  assert.match(rejected[0]!.reason, /Omer has no round trip/);
   assert.ok(ranked.some((a) => a.candidate.destination === 'Lisbon' && a.connectionPenalty > 0));
 });
 

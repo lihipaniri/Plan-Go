@@ -1,3 +1,4 @@
+import { hasConnection, totalHours } from './flights';
 import { InMemoryTagStore, MockDestinationAdvisor, MockFlightProvider } from './mock/mock-providers';
 import { groupTrip, soloTrip } from './mock/scenarios';
 import { RankingEngine } from './ranking-engine';
@@ -29,7 +30,7 @@ async function show(title: string, trip: TripRequest): Promise<void> {
     ),
   );
 
-  console.log('Flight per member: hours, (stop), ratio to their shortest flight');
+  console.log('Round trip per member: total hours, (stop), ratio to their shortest round trip');
   console.table(
     Object.fromEntries(
       ranked.map((alternative) => [
@@ -37,7 +38,7 @@ async function show(title: string, trip: TripRequest): Promise<void> {
         Object.fromEntries(
           alternative.members.map(({ name, flight, flightRatio }) => [
             name,
-            `${flight.durationHours}h${flight.stops > 0 ? ' (stop)' : ''} ${flightRatio.toFixed(2)}`,
+            `${totalHours(flight)}h${hasConnection(flight) ? ' (stop)' : ''} ${flightRatio.toFixed(2)}`,
           ]),
         ),
       ]),

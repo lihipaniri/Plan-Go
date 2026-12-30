@@ -32,7 +32,7 @@ export class MockDestinationAdvisor implements DestinationAdvisor {
   }
 }
 
-type MockFlight = [durationHours: number, stops: number];
+type MockFlight = [durationHoursEachWay: number, stops: number];
 
 // Origin -> destination -> flights. Paris has no flight to Prague, to show a rejected candidate.
 const FLIGHTS: Record<string, Record<string, MockFlight[]>> = {
@@ -43,10 +43,14 @@ const FLIGHTS: Record<string, Record<string, MockFlight[]>> = {
 };
 
 export class MockFlightProvider implements FlightProvider {
-  /** Every mock flight lands at noon on the first day. */
+  /** Every mock flight lands at noon on the first day, and the way back takes as long as the way there. */
   async search(origin: string, destination: string, dates: DateRange): Promise<FlightOption[]> {
     const flights = FLIGHTS[origin]?.[destination] ?? [];
-    return flights.map(([durationHours, stops]) => ({ durationHours, stops, arrivesAt: `${dates.from}T12:00` }));
+    return flights.map(([durationHours, stops]) => ({
+      outbound: { durationHours, stops },
+      inbound: { durationHours, stops },
+      arrivesAt: `${dates.from}T12:00`,
+    }));
   }
 }
 

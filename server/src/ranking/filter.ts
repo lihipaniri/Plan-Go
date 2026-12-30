@@ -1,12 +1,13 @@
 import { includesEvent } from './candidates';
+import { hasConnection, totalHours } from './flights';
 import { FlightProvider } from './providers';
 import { Candidate, FeasibleCandidate, FlightOption, Member, MemberFlight, RejectedCandidate } from './types';
 
-/** A member who prefers direct gets a direct flight if there is one; otherwise the shortest flight wins. */
+/** A member who prefers direct gets a direct flight if there is one; otherwise the shortest round trip wins. */
 export function chooseFlight(member: Member, options: FlightOption[]): FlightOption | undefined {
-  const direct = options.filter((option) => option.stops === 0);
+  const direct = options.filter((option) => !hasConnection(option));
   const pool = member.prefersDirect && direct.length > 0 ? direct : options;
-  return [...pool].sort((a, b) => a.durationHours - b.durationHours)[0];
+  return [...pool].sort((a, b) => totalHours(a) - totalHours(b))[0];
 }
 
 function missedEvent({ destination, dates }: Candidate, member: Member): string | null {
@@ -32,7 +33,7 @@ export async function filterCandidate(
   const flights: MemberFlight[] = [];
   for (const member of members) {
     const options = await flightProvider.search(member.origin, candidate.destination, candidate.dates);
-    if (options.length === 0) return { candidate, reason: `${member.name} has no flight from ${member.origin}` };
+    if (options.length === 0) return { candidate, reason: `${member.name} has no round trip from ${member.origin}` };
 
     const onTime = options.filter((option) => member.events.every((event) => option.arrivesAt < event.startsAt));
     const flight = chooseFlight(member, onTime);

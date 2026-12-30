@@ -7,7 +7,7 @@ export interface DestinationAdvisor {
   tag(destination: string): Promise<unknown>;
 }
 
-/** Flight search. Returns direct flights and flights with one stop. */
+/** Round-trip search. Returns direct flights and flights with one stop, and nothing if a direction has no flight. */
 export interface FlightProvider {
   search(origin: string, destination: string, dates: DateRange): Promise<FlightOption[]>;
 }
